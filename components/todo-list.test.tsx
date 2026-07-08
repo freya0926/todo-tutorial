@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TodoList } from "@/components/todo-list";
 
@@ -96,6 +96,21 @@ describe("TodoList 검증 체크리스트", () => {
     ).toBeInTheDocument();
   });
 
+  it("앞뒤 공백이 포함된 입력은 trim되어 저장된다", async () => {
+    const user = userEvent.setup();
+    render(<TodoList />);
+
+    const input = screen.getByRole("textbox", { name: "새 할 일" });
+    await user.type(input, "  장보기  {Enter}");
+
+    expect(await screen.findByText("장보기")).toBeInTheDocument();
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("todos") ?? "[]");
+      expect(stored[0]?.text).toBe("장보기");
+    });
+  });
+
   it("6. 우선순위(높음) 선택 후 추가 → 목록에 우선순위가 표시됨", async () => {
     const user = userEvent.setup();
     render(<TodoList />);
@@ -132,6 +147,28 @@ describe("TodoList 검증 체크리스트", () => {
 
     expect(await screen.findByText("장보기")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+});
+
+describe("Todo 편집", () => {
+  it("더블클릭 → 텍스트 변경 → Enter 커밋 → 목록과 저장소에 반영된다", async () => {
+    const user = userEvent.setup();
+    render(<TodoList />);
+    await addTodo(user, "장보기");
+    await screen.findByText("장보기");
+
+    await user.dblClick(screen.getByText("장보기"));
+    const input = screen.getByRole("textbox", { name: "할 일 편집" });
+    await user.clear(input);
+    await user.type(input, "우유 사기{Enter}");
+
+    expect(screen.getByText("우유 사기")).toBeInTheDocument();
+    expect(screen.queryByText("장보기")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("todos") ?? "[]");
+      expect(stored[0]?.text).toBe("우유 사기");
+    });
   });
 });
 

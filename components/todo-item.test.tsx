@@ -191,3 +191,50 @@ describe("TodoItem 편집 - IME 조합 중 Enter", () => {
     expect(onEdit).toHaveBeenCalledExactlyOnceWith("1", "수정완료");
   });
 });
+
+describe("TodoItem 편집 - Escape 취소 / blur 자동 커밋", () => {
+  it("편집 중 Escape를 누르면 onEdit을 호출하지 않고 원래 텍스트로 되돌린다", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(
+      <TodoItem
+        todo={makeTodo()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={onEdit}
+      />
+    );
+
+    await user.dblClick(screen.getByText("테스트 할 일"));
+    const input = screen.getByRole("textbox", { name: "할 일 편집" });
+    fireEvent.change(input, { target: { value: "수정중" } });
+
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("textbox", { name: "할 일 편집" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("테스트 할 일")).toBeInTheDocument();
+  });
+
+  it("편집 중 다른 요소로 포커스가 이동하면(blur) 자동으로 커밋된다", async () => {
+    const onEdit = vi.fn();
+    render(
+      <TodoItem
+        todo={makeTodo({ id: "abc" })}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+        onEdit={onEdit}
+      />
+    );
+
+    fireEvent.doubleClick(screen.getByText("테스트 할 일"));
+    const input = screen.getByRole("textbox", { name: "할 일 편집" });
+    fireEvent.change(input, { target: { value: "블러로 저장됨" } });
+
+    fireEvent.blur(input);
+
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith("abc", "블러로 저장됨");
+  });
+});
